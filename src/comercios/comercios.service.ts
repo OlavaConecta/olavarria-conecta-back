@@ -61,7 +61,7 @@ export class ComerciosService {
 
   async findOneByNombreUsuario(nombreUsuario: string) {
     const comercio = await this.comercioRepository.findOne({
-      where: { nombreUsuario: nombreUsuario.trim() }
+      where: { nombreUsuario: nombreUsuario.trim().toLowerCase() }
     });
 
     if (!comercio) return null;
@@ -77,6 +77,52 @@ export class ComerciosService {
       tienda: tienda || null
     };
   }
+
+//Esto es para la recuperacion de contraseña.
+async guardarTokenRecuperacion(
+    comercioId: number,
+    tokenHash: string,
+    expiresAt: Date,
+  ) {
+    return await this.comercioRepository.update(
+      { id: comercioId },
+      {
+        resetPasswordToken: tokenHash,
+        resetPasswordExpires: expiresAt,
+      },
+    );
+  }
+
+  async findByResetTokenHash(tokenHash: string) {
+    const comercio = await this.comercioRepository.findOne({
+      where: { resetPasswordToken: tokenHash },
+    });
+
+    if (!comercio || !comercio.resetPasswordExpires) {
+      return null;
+    }
+
+    if (new Date(comercio.resetPasswordExpires) < new Date()) {
+      return null;
+    }
+
+    return comercio;
+  }
+
+  async actualizarContrasena(comercioId: number, nuevaContrasena: string) {
+    const salt = await bcrypt.genSalt();
+    const hashPassword = await bcrypt.hash(nuevaContrasena, salt);
+
+    return await this.comercioRepository.update(
+      { id: comercioId },
+      {
+        contrasena: hashPassword,
+        resetPasswordToken: null,
+        resetPasswordExpires: null,
+      },
+    );
+  }
+
   findAll() {
     return this.comercioRepository.find();
   }

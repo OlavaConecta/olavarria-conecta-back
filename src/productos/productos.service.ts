@@ -75,7 +75,10 @@ const tiendaId = Number(createProductoDto.tiendaId);
       descripcion: createProductoDto.descripcion,
       precio: Number(createProductoDto.precio),
       imagen: urlImagen, // Si esto sigue llegando "", el problema es el uploadFile
-      tienda: { id: Number(createProductoDto.tiendaId) }
+      tienda: { id: Number(createProductoDto.tiendaId) },
+      categoria: createProductoDto.categoriaId
+    ? { id: Number(createProductoDto.categoriaId) }
+    : undefined,
     });
 
     return await this.productoRepository.save(nuevoProducto);
@@ -92,7 +95,7 @@ const tiendaId = Number(createProductoDto.tiendaId);
   })}
   async findAll(): Promise<Producto[]> {
     return await this.productoRepository.find({
-      relations: ['tienda']
+      relations: ['tienda', 'categoria'],
     });
   }
 
@@ -110,7 +113,7 @@ const tiendaId = Number(createProductoDto.tiendaId);
     const producto = await this.productoRepository.findOne({ where: { id } });
     if (!producto) throw new NotFoundException('Producto no encontrado');
 
-    const { tiendaId, ...datosUpdate } = updateProductoDto;
+    const { tiendaId, categoriaId, ...datosUpdate } = updateProductoDto;
 
     // 2. Si viene un archivo nuevo, procesamos la imagen
     if (file) {
@@ -138,6 +141,9 @@ const tiendaId = Number(createProductoDto.tiendaId);
     // 3. Actualizamos los datos (incluyendo la relación con la tienda si cambió)
     if (tiendaId) {
       producto.tienda = { id: tiendaId } as any;
+    }
+    if (categoriaId){
+      producto.categoria = {id: Number(categoriaId)}as any;
     }
     
     Object.assign(producto, datosUpdate);

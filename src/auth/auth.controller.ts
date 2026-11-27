@@ -22,4 +22,13 @@ export class AuthController {
   async registrarComercio(@Body() body: { nombreUsuario: string; contrasena: string; nombreLocal: string }) {
     return this.authService.registrarComercio(body);
   }
+  @Post('recuperar-password')
+  async forgotPassword(@Body() body: { email: string }) {
+    return this.authService.solicitarRecuperacionPassword(body.email);
+  }
+
+  @Post('restablecer-password')
+  async resetPassword(@Body() body: { token: string; nuevaPassword: string }) {
+    return this.authService.restablecerPassword(body.token, body.nuevaPassword);
+  }
 }

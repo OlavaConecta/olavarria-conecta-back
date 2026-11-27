@@ -18,6 +18,12 @@ export class Comercio {
     @Column({default:true})
     isActive:boolean;
    
+    // Más adelante, para recuperación con Resend:
+     @Column({ type: 'varchar', length: 255, nullable: true })
+    resetPasswordToken: string | null;
+    
+    @Column({ type: 'datetime', nullable: true })
+     resetPasswordExpires: Date | null;
     @OneToMany(() => Tienda, (tienda) => tienda.comercio)
 tiendas: Tienda[];
 

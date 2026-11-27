@@ -1,8 +1,10 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, BadRequestException } from '@nestjs/common';
 import { AdminService } from '../admin/admin.service';
 import { ComerciosService } from 'src/comercios/comercios.service';
 import * as bcrypt from 'bcrypt';
 import { JwtService } from '@nestjs/jwt';
+import * as crypto from 'crypto';
+import { Resend } from 'resend';
 
 @Injectable()
 export class AuthService {
@@ -68,10 +70,11 @@ export class AuthService {
   }
   // --- VALIDACIÓN DE COMERCIO (Nueva para Tecnomanía y otros) ---
   async validateComercio(nombreUsuario: string, contrasena: string): Promise<any> {
-    console.log('Login Comercio:', nombreUsuario);
+    
+    const identificadorLimpio = nombreUsuario.trim().toLocaleLowerCase();
 
     // 1. Buscamos por nombre de usuario en lugar de email
-    const comercio = await this.comerciosService.findOneByNombreUsuario(nombreUsuario);
+    const comercio = await this.comerciosService.findOneByNombreUsuario(identificadorLimpio);
 
     if (!comercio) {
       throw new UnauthorizedException('El nombre de usuario no existe');
@@ -95,10 +98,19 @@ async registrarComercio(body: {
     contrasena: string
   }) {
   
+      const emailLimpio = body.nombreUsuario?.trim().toLowerCase();
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailLimpio || !emailRegex.test(emailLimpio)) {
+    throw new BadRequestException('Ingresá un correo electrónico válido.');
+  }
+
+  if (!body.contrasena || body.contrasena.length < 6) {
+    throw new BadRequestException('La contraseña debe tener al menos 6 caracteres.');
+  }
     
     // Directamente le pasamos los datos en texto plano al servicio de comercios
     const nuevoComercio = await this.comerciosService.create({
-      nombreUsuario: body.nombreUsuario,
+      nombreUsuario: emailLimpio,
       contrasena: body.contrasena,
 
   
@@ -107,5 +119,88 @@ async registrarComercio(body: {
     // Devolvemos el resultado sin la contraseña
     const { contrasena: _, ...result } = nuevoComercio;
     return result;
+  }
+  async solicitarRecuperacionPassword(email: string) {
+    const mensajeGenerico = {
+      message: 'Si el correo está registrado, te enviamos un enlace para restablecer tu contraseña.',
+    };
+
+    const emailLimpio = email?.trim().toLowerCase();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailLimpio || !emailRegex.test(emailLimpio)) {
+      return mensajeGenerico;
+    }
+
+    const comercio = await this.comerciosService.findOneByNombreUsuario(emailLimpio);
+    if (!comercio) {
+      return mensajeGenerico;
+    }
+
+    const tokenPlano = crypto.randomBytes(32).toString('hex');
+    const tokenHash = crypto.createHash('sha256').update(tokenPlano).digest('hex');
+    const expiresAt = new Date(Date.now() + 30 * 60 * 1000); // 30 minutos
+
+    await this.comerciosService.guardarTokenRecuperacion(comercio.id, tokenHash, expiresAt);
+
+    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+    const enlaceRecuperacion = `${frontendUrl}/restablecer-password?token=${tokenPlano}`;
+
+    const resendApiKey = process.env.RESEND_API_KEY;
+    const fromEmail = process.env.RESEND_FROM || 'Olavarría Conecta <no-reply@olavarriaconecta.com>';
+
+    if (!resendApiKey) {
+      console.error('Falta RESEND_API_KEY en las variables de entorno');
+      return mensajeGenerico;
+    }
+
+    const resend = new Resend(resendApiKey);
+
+    try {
+      await resend.emails.send({
+        from: fromEmail,
+        to: emailLimpio,
+        subject: 'Recuperar contraseña - Olavarría Conecta',
+        html: `
+          <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
+            <h2>Recuperación de contraseña</h2>
+            <p>Recibimos una solicitud para restablecer la contraseña de tu comercio en <strong>Olavarría Conecta</strong>.</p>
+            <p>Hacé clic en el siguiente botón para crear una nueva contraseña (el enlace vence en 30 minutos):</p>
+            <p style="margin: 24px 0;">
+              <a href="${enlaceRecuperacion}" style="background-color: #1d4ed8; color: #ffffff; padding: 12px 20px; border-radius: 8px; text-decoration: none; font-weight: bold;">
+                Restablecer contraseña
+              </a>
+            </p>
+            <p style="color: #666; font-size: 13px;">Si no solicitaste este cambio, podés ignorar este correo.</p>
+          </div>
+        `,
+      });
+    } catch (error) {
+      console.error('Error enviando correo con Resend:', error);
+    }
+
+    return mensajeGenerico;
+  }
+
+  async restablecerPassword(token: string, nuevaContrasena: string) {
+    if (!token || !token.trim()) {
+      throw new BadRequestException('El token de recuperación es obligatorio.');
+    }
+
+    if (!nuevaContrasena || nuevaContrasena.length < 6) {
+      throw new BadRequestException('La contraseña debe tener al menos 6 caracteres.');
+    }
+
+    const tokenHash = crypto.createHash('sha256').update(token.trim()).digest('hex');
+    const comercio = await this.comerciosService.findByResetTokenHash(tokenHash);
+
+    if (!comercio) {
+      throw new BadRequestException('El enlace de recuperación es inválido o ha expirado.');
+    }
+
+    await this.comerciosService.actualizarContrasena(comercio.id, nuevaContrasena);
+
+    return {
+      message: 'Contraseña actualizada correctamente. Ya podés iniciar sesión.',
+    };
   }
 }

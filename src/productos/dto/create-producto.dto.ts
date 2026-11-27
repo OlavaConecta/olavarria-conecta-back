@@ -9,19 +9,23 @@ export class CreateProductoDto {
 
     @IsString()
     descripcion: string;
-    
-    @Type(()=> Number)
+
+    @Type(() => Number)
     @IsNumber()
     precio: number;
 
     @IsOptional()
     @IsString()
-    imagen:string;
+    imagen: string;
 
 
-    @Type(()=> Number)
+    @Type(() => Number)
     @IsNumber()
     @IsNotEmpty()
     tiendaId: number;
 
+    @Type(() => Number)
+    @IsNumber()
+    @IsNotEmpty()
+    categoriaId: number;
 }
