@@ -106,6 +106,19 @@ const tiendaId = Number(createProductoDto.tiendaId);
     };
     return producto;
   }
+  //Metodo para obtener los productos premium
+ async findPremium(limit = 12): Promise<Producto[]> {
+    return await this.productoRepository
+      .createQueryBuilder('producto')
+      .innerJoinAndSelect('producto.tienda', 'tienda')
+      .innerJoin('tienda.plan', 'plan')
+      .leftJoinAndSelect('producto.categoria', 'categoria')
+      .where('plan.id = :planId', { planId: 3 })
+      .andWhere('(tienda.activo = :activo OR tienda.activo IS NULL)', { activo: true })
+      .orderBy('RAND()') // Opcional: variedad en el Home; si preferís orden estable, usá 'producto.id', 'DESC'
+      .take(limit)
+      .getMany();
+  }
 
   async update(id: number, updateProductoDto: UpdateProductoDto, file: Express.Multer.File): Promise<Producto> {
   try {

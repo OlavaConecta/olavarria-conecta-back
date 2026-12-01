@@ -97,9 +97,10 @@ export class TiendasService {
     Object.assign(tienda, datosSimples);
     if (categoria !== undefined) {
   tienda.categoria = categoria;
-
-
 }
+if (planId !== undefined && planId !== null) {
+      tienda.plan = { id: Number(planId) } as any;
+    }
 
     // --- LÓGICA DE BORRADO OPCIÓN A ---
     if (imagenUrl && tienda.imagen) {

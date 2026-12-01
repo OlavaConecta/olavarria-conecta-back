@@ -33,11 +33,21 @@ async create(
     }
     return this.productosService.findAll();
   }
+//Ruta premium para que solo busque los productos de la tienda premium.
+  @Get('premium')
+  findPremium(@Query('limit') limit?: string) {
+    const parsedLimit = limit ? Number(limit) : 12;
+    const safeLimit =
+      !isNaN(parsedLimit) && parsedLimit > 0 ? Math.min(parsedLimit, 50) : 12;
 
+    return this.productosService.findPremium(safeLimit);
+  }
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.productosService.findOne(+id);
   }
+  
+  
 
   @Put(':id')
   @UseInterceptors(FileInterceptor('imagen_archivo'))
